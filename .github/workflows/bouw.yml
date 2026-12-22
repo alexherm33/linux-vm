@@ -40,15 +40,18 @@ jobs:
 
       - name: Omzetten naar WebAssembly
         run: |
-          mkdir -p site/images
+          mkdir -p site/images c2w-uit
           for os in debian13 almalinux9; do
-            c2w vm-$os /tmp/$os.wasm
-            size=$(stat -c %s /tmp/$os.wasm)
-            dl=$(gzip -6 -c /tmp/$os.wasm | wc -c)
-            split -d -b 50MB --additional-suffix=.wasm /tmp/$os.wasm site/images/$os
+            # eigen uitvoermap: c2w exporteert de hele map, en /tmp bevat mappen die niet leesbaar zijn
+            mkdir -p c2w-uit/$os
+            c2w vm-$os c2w-uit/$os/$os.wasm
+            f=c2w-uit/$os/$os.wasm
+            size=$(stat -c %s $f)
+            dl=$(gzip -6 -c $f | wc -c)
+            split -d -b 50MB --additional-suffix=.wasm $f site/images/$os
             n=$(ls site/images/$os??.wasm | wc -l)
             echo "{\"chunks\":$n,\"size\":$size,\"download\":$dl}" > site/images/$os.json
-            rm /tmp/$os.wasm
+            rm -rf c2w-uit/$os
           done
           ls -la site/images
           du -sh site
