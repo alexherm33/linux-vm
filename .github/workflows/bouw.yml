@@ -1,0 +1,71 @@
+name: Bouw en publiceer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  bouw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Schijfruimte vrijmaken
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: container2wasm installeren
+        run: |
+          curl -sSL https://github.com/container2wasm/container2wasm/releases/download/v0.8.5/container2wasm-v0.8.5-linux-amd64.tar.gz | sudo tar -xz -C /usr/local/bin c2w
+          c2w --version
+
+      - name: Images bouwen
+        run: |
+          docker build -t vm-debian13 images/debian13
+          docker build -t vm-almalinux9 images/almalinux9
+
+      - name: Omzetten naar WebAssembly
+        run: |
+          mkdir -p site/images
+          for os in debian13 almalinux9; do
+            c2w vm-$os /tmp/$os.wasm
+            size=$(stat -c %s /tmp/$os.wasm)
+            dl=$(gzip -6 -c /tmp/$os.wasm | wc -c)
+            split -d -b 50MB --additional-suffix=.wasm /tmp/$os.wasm site/images/$os
+            n=$(ls site/images/$os??.wasm | wc -l)
+            echo "{\"chunks\":$n,\"size\":$size,\"download\":$dl}" > site/images/$os.json
+            rm /tmp/$os.wasm
+          done
+          ls -la site/images
+          du -sh site
+
+      - name: Webpagina toevoegen
+        run: cp -r web/* site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publiceer:
+    needs: bouw
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linux in je browser</title>
+<script src="coi-serviceworker.min.js"></script>
+<link rel="stylesheet" href="/studieplan/fonts/fonts.css">
+<link rel="stylesheet" href="vendor/xterm.css">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#f5f7fb,#0f1320);--surface:light-dark(#ffffff,#1a2030);--ink:light-dark(#141a2e,#e9edf7);
+  --muted:light-dark(#5a6378,#a3adc2);--line:light-dark(#dde3ef,#2c3448);--soft:light-dark(#eef2f9,#222a3c);
+  --c:light-dark(#2b44c4,#8ea2ff);--tint:light-dark(#dbe1fb,#283466);--no:light-dark(#c8102e,#ff6b78);
+  --band:light-dark(#2b44c4,#2f47b8);--r-sm:14px;--r-md:18px;
+  --pad:max(clamp(16px,4vw,24px),env(safe-area-inset-left),env(safe-area-inset-right));
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Figtree",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:0 var(--pad)}
+.top{background:var(--band);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
+.back{font-size:15px;color:#fff;opacity:.9;text-decoration:none;font-weight:700;margin-right:14px}
+.back:hover{opacity:1;text-decoration:underline}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:8px 0 0}
+.top .sub{color:#fff;opacity:.9;margin:8px 0 0;max-width:70ch}
+main{margin:28px auto 56px}
+.panel{background:var(--surface);border:2px solid var(--line);border-radius:var(--r-md);padding:20px;box-shadow:0 8px 0 -4px var(--line)}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.os{display:block;text-decoration:none;border:2px solid var(--line);border-radius:var(--r-md);padding:20px;background:var(--surface);box-shadow:0 8px 0 -4px var(--line)}
+.os:hover,.os:focus-visible{border-color:var(--c);outline:none}
+.os b{display:block;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.os span{display:block;color:var(--muted);margin-top:4px}
+.os code,.note code{font:14px ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 6px;border-radius:6px}
+.note{margin-top:22px;max-width:75ch}
+.note h2{font-size:18px;margin:0 0 6px}
+.note ul{margin:0;padding-left:20px}
+.note li{margin:4px 0}
+.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--c);transition:width .2s}
+#status{font-weight:700}
+#status.err{color:var(--no)}
+.termbox{margin-top:16px;background:#10142a;border-radius:var(--r-sm);padding:10px;overflow-x:auto}
+#terminal{width:max-content}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.row .back2{font-weight:700;color:var(--c)}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="back" href="/studieplan/linux.html">← Terug naar Linux oefenen</a><a class="back" href="/studieplan/">Studieplan</a>
+<h1>Linux in je browser</h1>
+<p class="sub">Een echte Linux-terminal die volledig op je eigen computer draait. Niets wordt naar een server gestuurd, en alles wat je doet, verdwijnt als je de pagina herlaadt.</p>
+</div></header>
+
+<main class="wrap">
+<section id="choose">
+<div class="pick">
+<a class="os" href="?os=almalinux9"><b>AlmaLinux 9.7</b><span>Red Hat-familie: <code>dnf</code>, <code>/etc/redhat-release</code>, SELinux-commando's.</span><span id="sz-almalinux9"></span></a>
+<a class="os" href="?os=debian13"><b>Debian 13</b><span>Debian-familie: <code>apt</code>, <code>/etc/debian_version</code>, <code>adduser</code>.</span><span id="sz-debian13"></span></a>
+</div>
+<div class="note panel">
+<h2>Goed om te weten</h2>
+<ul>
+<li>De eerste keer laden duurt even: je browser downloadt het hele systeem (zie de grootte hierboven). Daarna bewaart je browser het meestal, zodat de volgende keer sneller gaat.</li>
+<li>Het systeem wordt geëmuleerd, dus het is trager dan een echte computer. Opstarten kan 30 seconden tot een paar minuten duren. Werkt het best in Chrome of Edge op een laptop.</li>
+<li>Je bent <code>root</code>. Er is ook een gewone gebruiker: <code>su - student</code>.</li>
+<li>Er is <b>geen internet</b>: <code>dnf install</code> en <code>apt install</code> werken dus niet. Bestanden, rechten, gebruikers, processen, tekstbewerking en Bash-scripts oefen je wel gewoon.</li>
+<li>Geen <code>systemctl</code>: het systeem draait als container, zonder systemd.</li>
+<li>Editors: <code>nano</code> en <code>vi</code>.</li>
+</ul>
+</div>
+</section>
+
+<section id="run" hidden>
+<div class="panel">
+<div class="row"><p id="status" role="status" style="margin:0">Bezig met laden…</p><a class="back2" href="./">Ander systeem kiezen</a></div>
+<div class="bar" id="bar"><i></i></div>
+<div class="termbox"><div id="terminal"></div></div>
+</div>
+</section>
+</main>
+
+<script src="vendor/xterm.js"></script>
+<script src="vendor/xterm-pty.js"></script>
+<script>
+const OS={almalinux9:'AlmaLinux 9.7',debian13:'Debian 13'};
+const mb=b=>(b/1048576).toFixed(0)+' MB';
+const os=new URLSearchParams(location.search).get('os');
+const $=id=>document.getElementById(id);
+async function manifest(k){const r=await fetch(`images/${k}.json`,{cache:'no-cache'});if(!r.ok)throw new Error('geen image');return r.json()}
+if(!OS[os]){
+  for(const k of Object.keys(OS))manifest(k).then(m=>{$('sz-'+k).textContent=`Download: ongeveer ${mb(m.download||m.size)}`}).catch(()=>{$('sz-'+k).textContent='Nog niet beschikbaar.'});
+}else{
+  document.title=OS[os]+' in je browser';
+  $('choose').hidden=true;$('run').hidden=false;
+  start(os).catch(e=>{$('status').textContent='Er ging iets mis: '+e.message+'. Herlaad de pagina om het opnieuw te proberen.';$('status').className='err'});
+}
+async function start(k){
+  if(!self.crossOriginIsolated)throw new Error('je browser laat de terminal niet toe (cross-origin isolation ontbreekt)');
+  const m=await manifest(k),parts=[];let got=0;
+  const status=$('status'),bar=$('bar').firstElementChild;
+  for(let i=0;i<m.chunks;i++){
+    const r=await fetch(`images/${k}${String(i).padStart(2,'0')}.wasm`);
+    if(!r.ok)throw new Error('downloaden mislukt ('+r.status+')');
+    const rd=r.body.getReader();
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
+      status.textContent=`${OS[k]} downloaden: ${mb(got)} van ${mb(m.size)}`;bar.style.width=(got/m.size*100)+'%'}
+  }
+  const wasm=await new Blob(parts).arrayBuffer();parts.length=0;
+  status.textContent=`${OS[k]} opstarten… dit kan 30 seconden tot een paar minuten duren.`;
+  // de console in de VM is altijd 80 × 25: de terminal krijgt dezelfde maat, het lettertype schaalt mee
+  const fs=()=>Math.max(10,Math.min(17,Math.floor(($('terminal').parentElement.clientWidth-20)/(80*0.61))));
+  const term=new Terminal({cols:80,rows:25,fontFamily:'Consolas,"Cascadia Mono",ui-monospace,monospace',fontSize:fs(),cursorBlink:true,theme:{background:'#10142a'}});
+  term.open($('terminal'));
+  addEventListener('resize',()=>{const f=fs();if(term.getOption('fontSize')!==f)term.setOption('fontSize',f)});
+  const {master,slave}=openpty();
+  const t=slave.ioctl('TCGETS');
+  t.iflag&=~(ISTRIP|INLCR|IGNCR|ICRNL|IXON);t.oflag&=~OPOST;t.lflag&=~(ECHO|ECHONL|ICANON|ISIG|IEXTEN);
+  slave.ioctl('TCSETS',new Termios(t.iflag,t.oflag,t.cflag,t.lflag,t.cc));
+  term.loadAddon(master);
+  window.vmTerm=term;
+  const worker=new Worker('worker.js');
+  worker.postMessage({type:'image',wasm},[wasm]);
+  const iv=setInterval(()=>{const b=term.buffer.active;let txt='';for(let y=0;y<b.length&&!txt;y++)txt=b.getLine(y).translateToString(true).trim();
+    if(txt){clearInterval(iv);status.textContent=`${OS[k]} draait. Klik in de terminal om te typen.`;bar.parentElement.hidden=true;term.focus()}},500);
+  new TtyServer(slave).start(worker,e=>{if(e.data&&e.data.type==='vm-error'){status.textContent='Opstarten mislukt: '+e.data.msg;status.className='err'}});
+}
+</script>
+</body>
+</html>
